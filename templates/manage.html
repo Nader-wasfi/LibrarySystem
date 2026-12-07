@@ -1,0 +1,381 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+{{ config.title }} - نظام المكتبة
+{% endblock %}
+
+{% block page_title %}
+{{ config.title }}
+{% endblock %}
+
+{% block content %}
+
+
+<!-- عنوان الصفحة -->
+
+<div class="page-heading">
+
+    <div>
+
+        <h1>{{ config.title }}</h1>
+
+        <p>إضافة وتعديل وحذف وعرض البيانات</p>
+
+    </div>
+
+    <button class="btn btn-primary"
+            onclick="openModal('addModal')">
+
+        <i class="fa-solid fa-plus"></i>
+
+        إضافة {{ config.single }}
+
+    </button>
+
+</div>
+
+
+<!-- جدول البيانات -->
+
+<div class="panel">
+
+    <div class="panel-header">
+
+        <h2>السجلات ({{ rows|length }})</h2>
+
+        <div class="search-box">
+
+            <i class="fa-solid fa-search"></i>
+
+            <input type="text"
+                   id="searchInput"
+                   placeholder="ابحث هنا..."
+                   oninput="searchTable('searchInput', 'dataTable')">
+
+        </div>
+
+    </div>
+
+    <div class="table-container">
+
+        <table id="dataTable">
+
+            <thead>
+
+                <tr>
+
+                    {% for key, label in config.columns %}
+
+                    <th>{{ label }}</th>
+
+                    {% endfor %}
+
+                    <th>الإجراءات</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for row in rows %}
+
+                <tr>
+
+                    {% for key, label in config.columns %}
+
+                    <td>
+
+                        {% if key == 'CardStatus' %}
+
+                            <span class="status
+                                {{ 'status-success'
+                                if row[key] == 'سارية'
+                                else 'status-danger' }}">
+
+                                {{ row[key] }}
+
+                            </span>
+
+                        {% elif key.endswith('Date') %}
+
+                            {{ row[key]|format_date or '—' }}
+
+                        {% elif key == 'Available' %}
+
+                            <span class="status
+                                {{ 'status-success'
+                                if row[key] > 0
+                                else 'status-danger' }}">
+
+                                {{ row[key] }}
+
+                            </span>
+
+                        {% else %}
+
+                            {{ row[key] if row[key] is not none else '—' }}
+
+                        {% endif %}
+
+                    </td>
+
+                    {% endfor %}
+
+                    <td>
+
+                        <div class="actions">
+
+                            <button class="btn btn-edit btn-sm"
+                                    onclick="openModal('edit{{ row[config.pk] }}')">
+
+                                <i class="fa-solid fa-pen"></i>
+
+                                تعديل
+
+                            </button>
+
+                            <form method="POST"
+                                  action="{{ url_for('delete_record', page=page, record_id=row[config.pk]) }}"
+                                  onsubmit="return confirmDelete()">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token }}">
+
+                                <button class="btn btn-delete btn-sm">
+
+                                    <i class="fa-solid fa-trash"></i>
+
+                                    حذف
+
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+
+                    <td colspan="{{ config.columns|length + 1 }}"
+                        class="empty-state">
+
+                        لا توجد بيانات
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- دالة إنشاء حقول النموذج -->
+
+{% macro render_fields(record) %}
+
+<div class="form-grid">
+
+    {% for name, label, kind, required, limit in config.fields %}
+
+    {% set value = record.get(name) if record else none %}
+
+    <div class="form-group
+        {{ 'full-width' if kind == 'textarea' else '' }}">
+
+        <label>
+
+            {{ label }}
+
+            {% if required %} * {% endif %}
+
+        </label>
+
+        {% if kind == 'select' %}
+
+            <select name="{{ name }}"
+                    {{ 'required' if required else '' }}>
+
+                <option value="">اختر {{ label }}</option>
+
+                {% for option in options[name] %}
+
+                <option value="{{ option.id }}"
+                        {{ 'selected' if value == option.id else '' }}>
+
+                    {{ option.name }}
+
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+        {% elif kind == 'textarea' %}
+
+            <textarea name="{{ name }}"
+                      rows="4"
+                      maxlength="{{ limit }}">{{ value or '' }}</textarea>
+
+        {% else %}
+
+            <input type="{{ kind }}"
+                   name="{{ name }}"
+
+                   value="{{ value|format_date
+                   if kind == 'date'
+                   else (value if value is not none else '') }}"
+
+                   {{ 'required' if required else '' }}
+
+                   {% if kind == 'number' %}
+
+                   min="0" max="{{ limit }}"
+
+                   {% elif limit %}
+
+                   maxlength="{{ limit }}"
+
+                   {% endif %}>
+
+        {% endif %}
+
+    </div>
+
+    {% endfor %}
+
+</div>
+
+{% endmacro %}
+
+
+<!-- نافذة الإضافة -->
+
+<div class="modal" id="addModal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>إضافة {{ config.single }}</h2>
+
+            <button type="button"
+                    class="close-button"
+                    onclick="closeModal('addModal')">
+
+                ×
+
+            </button>
+
+        </div>
+
+        <form method="POST"
+              action="{{ url_for('add_record', page=page) }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            {{ render_fields(none) }}
+
+            <div class="form-actions">
+
+                <button class="btn btn-primary">
+
+                    <i class="fa-solid fa-save"></i>
+
+                    حفظ البيانات
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        onclick="closeModal('addModal')">
+
+                    إلغاء
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- نوافذ التعديل -->
+
+{% for row in rows %}
+
+<div class="modal" id="edit{{ row[config.pk] }}">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>تعديل البيانات</h2>
+
+            <button type="button"
+                    class="close-button"
+                    onclick="closeModal('edit{{ row[config.pk] }}')">
+
+                ×
+
+            </button>
+
+        </div>
+
+        <form method="POST"
+              action="{{ url_for('edit_record', page=page, record_id=row[config.pk]) }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            {{ render_fields(row) }}
+
+            <div class="form-actions">
+
+                <button class="btn btn-primary">
+
+                    <i class="fa-solid fa-save"></i>
+
+                    حفظ التعديلات
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        onclick="closeModal('edit{{ row[config.pk] }}')">
+
+                    إلغاء
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+{% endblock %}

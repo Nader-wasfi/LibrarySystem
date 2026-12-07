@@ -1,0 +1,206 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+لوحة التحكم - نظام المكتبة
+{% endblock %}
+
+{% block page_title %}
+لوحة التحكم الرئيسية
+{% endblock %}
+
+{% block content %}
+
+
+<!-- رسالة الترحيب -->
+
+<div class="welcome">
+
+    <div>
+
+        <h1>مرحباً بك في نظام إدارة المكتبة</h1>
+
+        <p>
+            إدارة الكتب والأعضاء والإعارات
+            من مكان واحد بسهولة.
+        </p>
+
+    </div>
+
+    <i class="fa-solid fa-book-open-reader"></i>
+
+</div>
+
+
+<!-- الإحصائيات -->
+
+<div class="stats-grid">
+
+    {% set cards = [
+
+        ('إجمالي الكتب', stats.books,
+        'fa-book', 'teal', '/books'),
+
+        ('إجمالي الأعضاء', stats.members,
+        'fa-users', 'blue', '/members'),
+
+        ('التصنيفات', stats.categories,
+        'fa-layer-group', 'purple', '/categories'),
+
+        ('بطاقات العضوية', stats.cards,
+        'fa-id-card', 'cyan', '/cards'),
+
+        ('أمناء المكتبة', stats.librarians,
+        'fa-user-tie', 'blue', '/librarians'),
+
+        ('إجمالي الإعارات', stats.borrowing,
+        'fa-right-left', 'orange', '/borrowing'),
+
+        ('الإعارات الحالية', stats.active,
+        'fa-clock', 'orange', '/borrowing'),
+
+        ('الإعارات المتأخرة', stats.overdue,
+        'fa-triangle-exclamation', 'red', '/reports')
+
+    ] %}
+
+
+    {% for name, number, icon, color, link in cards %}
+
+    <a href="{{ link }}" class="stat-card">
+
+        <div class="stat-top">
+
+            <h3>{{ name }}</h3>
+
+            <div class="stat-icon {{ color }}">
+
+                <i class="fa-solid {{ icon }}"></i>
+
+            </div>
+
+        </div>
+
+        <div class="stat-number">
+
+            {{ number }}
+
+        </div>
+
+    </a>
+
+    {% endfor %}
+
+</div>
+
+
+<!-- آخر عمليات الإعارة -->
+
+<div class="panel">
+
+    <div class="panel-header">
+
+        <h2>
+
+            <i class="fa-solid fa-clock-rotate-left"></i>
+
+            آخر عمليات الإعارة
+
+        </h2>
+
+        <a href="/borrowing"
+           class="btn btn-primary">
+
+            عرض جميع الإعارات
+
+        </a>
+
+    </div>
+
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+
+                <tr>
+
+                    <th>الكود</th>
+                    <th>اسم العضو</th>
+                    <th>اسم الكتاب</th>
+                    <th>تاريخ الإعارة</th>
+                    <th>موعد الإرجاع</th>
+                    <th>الحالة</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for row in recent %}
+
+                <tr>
+
+                    <td>{{ row.BorrowID }}</td>
+
+                    <td>{{ row.MemberName }}</td>
+
+                    <td>{{ row.Title }}</td>
+
+                    <td>
+                        {{ row.BorrowDate.strftime('%Y-%m-%d') }}
+                    </td>
+
+                    <td>
+                        {{ row.DueDate.strftime('%Y-%m-%d') }}
+                    </td>
+
+                    <td>
+
+                        {% if row.Status == 'returned' %}
+
+                        <span class="status status-success">
+                            تم الإرجاع
+                        </span>
+
+                        {% elif row.Status == 'overdue' %}
+
+                        <span class="status status-danger">
+                            متأخرة
+                        </span>
+
+                        {% else %}
+
+                        <span class="status status-warning">
+                            إعارة حالية
+                        </span>
+
+                        {% endif %}
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+
+                    <td colspan="6" class="empty-state">
+                        لا توجد عمليات إعارة
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

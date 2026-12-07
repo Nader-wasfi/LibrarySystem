@@ -1,0 +1,433 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+إدارة الإعارات
+{% endblock %}
+
+{% block page_title %}
+إدارة الإعارات
+{% endblock %}
+
+{% block content %}
+
+
+<div class="page-heading">
+
+    <div>
+
+        <h1>إدارة الإعارات</h1>
+
+        <p>تسجيل ومتابعة استعارة وإرجاع الكتب</p>
+
+    </div>
+
+    <button class="btn btn-primary"
+            onclick="openModal('borrowModal')">
+
+        <i class="fa-solid fa-plus"></i>
+
+        إعارة جديدة
+
+    </button>
+
+</div>
+
+
+<div class="panel">
+
+    <div class="panel-header">
+
+        <h2>سجل الإعارات ({{ rows|length }})</h2>
+
+        <div class="search-box">
+
+            <i class="fa-solid fa-search"></i>
+
+            <input type="text"
+                   id="borrowSearch"
+                   placeholder="البحث في الإعارات..."
+                   oninput="searchTable('borrowSearch', 'borrowTable')">
+
+        </div>
+
+    </div>
+
+    <div class="table-container">
+
+        <table id="borrowTable">
+
+            <thead>
+
+                <tr>
+
+                    <th>الكود</th>
+                    <th>العضو</th>
+                    <th>الكتاب</th>
+                    <th>أمين المكتبة</th>
+                    <th>تاريخ الإعارة</th>
+                    <th>موعد الإرجاع</th>
+                    <th>تاريخ الإرجاع الفعلي</th>
+                    <th>الحالة</th>
+                    <th>الإجراءات</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for row in rows %}
+
+                <tr>
+
+                    <td>{{ row.BorrowID }}</td>
+
+                    <td>{{ row.MemberName }}</td>
+
+                    <td>{{ row.Title }}</td>
+
+                    <td>{{ row.LibrarianName }}</td>
+
+                    <td>{{ row.BorrowDate|format_date }}</td>
+
+                    <td>{{ row.DueDate|format_date }}</td>
+
+                    <td>{{ row.ReturnDate|format_date or '—' }}</td>
+
+                    <td>
+
+                        {% if row.Status == 'returned' %}
+
+                        <span class="status status-success">
+                            تم الإرجاع
+                        </span>
+
+                        {% elif row.Status == 'overdue' %}
+
+                        <span class="status status-danger">
+                            متأخرة
+                        </span>
+
+                        {% else %}
+
+                        <span class="status status-warning">
+                            إعارة حالية
+                        </span>
+
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        <div class="actions">
+
+                            {% if row.Status != 'returned' %}
+
+                            <form method="POST"
+                                  action="{{ url_for('return_book', borrow_id=row.BorrowID) }}"
+                                  onsubmit="return confirmReturn()">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token }}">
+
+                                <button class="btn btn-primary btn-sm">
+
+                                    <i class="fa-solid fa-rotate-left"></i>
+
+                                    إرجاع
+
+                                </button>
+
+                            </form>
+
+                            <button class="btn btn-edit btn-sm"
+                                    onclick="openModal('editBorrow{{ row.BorrowID }}')">
+
+                                <i class="fa-solid fa-pen"></i>
+
+                                تعديل
+
+                            </button>
+
+                            {% else %}
+
+                            <form method="POST"
+                                  action="{{ url_for('delete_borrowing', borrow_id=row.BorrowID) }}"
+                                  onsubmit="return confirmDelete()">
+
+                                <input type="hidden"
+                                       name="csrf_token"
+                                       value="{{ csrf_token }}">
+
+                                <button class="btn btn-delete btn-sm">
+
+                                    <i class="fa-solid fa-trash"></i>
+
+                                    حذف
+
+                                </button>
+
+                            </form>
+
+                            {% endif %}
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+
+                    <td colspan="9" class="empty-state">
+
+                        لا توجد عمليات إعارة
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- نافذة الإعارة الجديدة -->
+
+<div class="modal" id="borrowModal">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>تسجيل إعارة جديدة</h2>
+
+            <button class="close-button"
+                    onclick="closeModal('borrowModal')">
+
+                ×
+
+            </button>
+
+        </div>
+
+        <form method="POST"
+              action="{{ url_for('add_borrowing') }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <div class="form-grid">
+
+                <div class="form-group full-width">
+
+                    <label>اسم العضو *</label>
+
+                    <select name="MemberID" required>
+
+                        <option value="">اختر العضو</option>
+
+                        {% for member in options.MemberID %}
+
+                        <option value="{{ member.id }}">
+
+                            {{ member.name }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="form-group full-width">
+
+                    <label>اسم الكتاب *</label>
+
+                    <select name="BookID" required>
+
+                        <option value="">اختر الكتاب</option>
+
+                        {% for book in books %}
+
+                        <option value="{{ book.BookID }}"
+                                {{ 'disabled' if book.Available <= 0 else '' }}>
+
+                            {{ book.Title }}
+
+                            - المتاح: {{ book.Available }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="form-group full-width">
+
+                    <label>أمين المكتبة *</label>
+
+                    <select name="LibrarianID" required>
+
+                        <option value="">اختر أمين المكتبة</option>
+
+                        {% for librarian in options.LibrarianID %}
+
+                        <option value="{{ librarian.id }}">
+
+                            {{ librarian.name }}
+
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label>تاريخ الإعارة *</label>
+
+                    <input type="date"
+                           name="BorrowDate"
+                           value="{{ today }}"
+                           max="{{ today }}"
+                           required>
+
+                </div>
+
+                <div class="form-group">
+
+                    <label>موعد الإرجاع *</label>
+
+                    <input type="date"
+                           name="DueDate"
+                           required>
+
+                </div>
+
+            </div>
+
+            <div class="form-actions">
+
+                <button class="btn btn-primary">
+
+                    <i class="fa-solid fa-check"></i>
+
+                    تسجيل الإعارة
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        onclick="closeModal('borrowModal')">
+
+                    إلغاء
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+
+<!-- تعديل موعد الإرجاع -->
+
+{% for row in rows %}
+
+{% if row.Status != 'returned' %}
+
+<div class="modal" id="editBorrow{{ row.BorrowID }}">
+
+    <div class="modal-content">
+
+        <div class="modal-header">
+
+            <h2>تعديل موعد الإرجاع</h2>
+
+            <button class="close-button"
+                    onclick="closeModal('editBorrow{{ row.BorrowID }}')">
+
+                ×
+
+            </button>
+
+        </div>
+
+        <form method="POST"
+              action="{{ url_for('edit_borrowing', borrow_id=row.BorrowID) }}">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <div class="form-group">
+
+                <label>الكتاب</label>
+
+                <input value="{{ row.Title }}" readonly>
+
+            </div>
+
+            <br>
+
+            <div class="form-group">
+
+                <label>موعد الإرجاع الجديد</label>
+
+                <input type="date"
+                       name="DueDate"
+                       value="{{ row.DueDate|format_date }}"
+                       required>
+
+            </div>
+
+            <div class="form-actions">
+
+                <button class="btn btn-primary">
+
+                    حفظ التعديل
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        onclick="closeModal('editBorrow{{ row.BorrowID }}')">
+
+                    إلغاء
+
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endif %}
+
+{% endfor %}
+
+{% endblock %}

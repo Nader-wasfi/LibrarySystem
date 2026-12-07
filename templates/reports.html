@@ -1,0 +1,285 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+تقارير المكتبة
+{% endblock %}
+
+{% block page_title %}
+التقارير والإحصائيات
+{% endblock %}
+
+{% block content %}
+
+
+<div class="page-heading">
+
+    <div>
+
+        <h1>تقارير المكتبة</h1>
+
+        <p>تاريخ التقرير: {{ today|format_date }}</p>
+
+    </div>
+
+    <button class="btn btn-primary"
+            onclick="window.print()">
+
+        <i class="fa-solid fa-print"></i>
+
+        طباعة التقرير
+
+    </button>
+
+</div>
+
+
+<!-- إحصائيات التقارير -->
+
+<div class="stats-grid">
+
+    {% for label, count, color, icon in [
+
+        ('الإعارات الحالية', active|length,
+         'blue', 'fa-clock'),
+
+        ('الإعارات المتأخرة', overdue|length,
+         'red', 'fa-triangle-exclamation'),
+
+        ('الإعارات المكتملة', returned|length,
+         'teal', 'fa-check-circle')
+
+    ] %}
+
+    <div class="stat-card">
+
+        <div class="stat-top">
+
+            <h3>{{ label }}</h3>
+
+            <div class="stat-icon {{ color }}">
+
+                <i class="fa-solid {{ icon }}"></i>
+
+            </div>
+
+        </div>
+
+        <div class="stat-number">
+
+            {{ count }}
+
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+</div>
+
+
+<!-- جداول تقارير الإعارة -->
+
+{% for title, records, status in [
+
+    ('الإعارات المتأخرة', overdue, 'overdue'),
+
+    ('جميع الإعارات الحالية', active, 'active'),
+
+    ('الإعارات المكتملة', returned, 'returned')
+
+] %}
+
+<div class="panel">
+
+    <div class="panel-header">
+
+        <h2>{{ title }}</h2>
+
+        <span class="status
+            {{ 'status-danger' if status == 'overdue'
+            else 'status-success' if status == 'returned'
+            else 'status-warning' }}">
+
+            {{ records|length }} عملية
+
+        </span>
+
+    </div>
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+
+                <tr>
+
+                    <th>الكود</th>
+                    <th>اسم العضو</th>
+                    <th>الكتاب</th>
+                    <th>تاريخ الإعارة</th>
+                    <th>موعد الإرجاع</th>
+                    <th>تاريخ الإرجاع</th>
+                    <th>أيام التأخير</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for row in records %}
+
+                <tr>
+
+                    <td>{{ row.BorrowID }}</td>
+
+                    <td>{{ row.MemberName }}</td>
+
+                    <td>{{ row.Title }}</td>
+
+                    <td>{{ row.BorrowDate|format_date }}</td>
+
+                    <td>{{ row.DueDate|format_date }}</td>
+
+                    <td>{{ row.ReturnDate|format_date or '—' }}</td>
+
+                    <td>
+
+                        {% set end_date =
+                            row.ReturnDate.date()
+                            if row.ReturnDate else today %}
+
+                        {% set days =
+                            (end_date - row.DueDate.date()).days %}
+
+                        {% if days > 0 %}
+
+                        <span class="status status-danger">
+
+                            {{ days }} يوم
+
+                        </span>
+
+                        {% else %}
+
+                        0
+
+                        {% endif %}
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+
+                    <td colspan="7" class="empty-state">
+
+                        لا توجد بيانات
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+
+<!-- تقرير الكتب -->
+
+<div class="panel">
+
+    <div class="panel-header">
+
+        <h2>
+
+            <i class="fa-solid fa-chart-column"></i>
+
+            تقرير الكتب الأكثر استعارة
+
+        </h2>
+
+    </div>
+
+    <div class="table-container">
+
+        <table>
+
+            <thead>
+
+                <tr>
+
+                    <th>اسم الكتاب</th>
+                    <th>المؤلف</th>
+                    <th>إجمالي النسخ</th>
+                    <th>النسخ المستعارة</th>
+                    <th>النسخ المتاحة</th>
+                    <th>عدد مرات الاستعارة</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for book in books %}
+
+                <tr>
+
+                    <td>{{ book.Title }}</td>
+
+                    <td>{{ book.Author }}</td>
+
+                    <td>{{ book.Copies }}</td>
+
+                    <td>{{ book.Borrowed }}</td>
+
+                    <td>
+
+                        <span class="status status-success">
+
+                            {{ book.Copies - book.Borrowed }}
+
+                        </span>
+
+                    </td>
+
+                    <td>{{ book.BorrowCount }}</td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+
+                    <td colspan="6" class="empty-state">
+
+                        لا توجد كتب
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}
